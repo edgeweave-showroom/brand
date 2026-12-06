@@ -84,6 +84,31 @@ def test_the_catppuccin_file_names_its_release_and_every_colour(
     assert names == [f"@thm_{name}" for name in theme.CATPPUCCIN]
 
 
+def test_a_server_block_reads_deploy_env_and_inverts_with_the_prefix(
+    theme: ModuleType,
+) -> None:
+    server = {"tag": "PROD", "colour": "vermilion", "tint": "vermilion 20%"}
+    block = theme.tmux_deploy("prod", server)
+    assert block[0] == "if-shell 'grep -qsx prod ~/.config/deploy-env' {"
+    assert block[-1] == "}"
+    sets = (line.split(maxsplit=3) for line in block[1:-1])
+    options = {key: value.strip('"') for _, _, key, value in sets}
+    # The icon: ink on vermilion, vermilion on ink while the prefix is down.
+    icon = options["@catppuccin_session_color"]
+    assert icon == "#{?client_prefix,#080f1a,#f94f30}"
+    # The session name on vermilion at 20 %, on ink while the prefix is down.
+    name = options["@catppuccin_status_session_text_bg"]
+    assert name == "#{?client_prefix,#080f1a,#3c232a}"
+    tag = options["@catppuccin_session_text"]
+    assert tag.endswith("bg=#{?client_prefix,#080f1a,#f94f30}] PROD")
+
+
+def test_the_catppuccin_file_has_a_block_per_server(theme: ModuleType) -> None:
+    text = theme.tmux_catppuccin()
+    for name in ("prod", "staging"):
+        assert f"if-shell 'grep -qsx {name} ~/.config/deploy-env' {{" in text
+
+
 def test_the_iterm2_preset_is_a_property_list_of_the_terminal_colours(
     theme: ModuleType,
 ) -> None:

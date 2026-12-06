@@ -79,6 +79,26 @@ jobs:
             echo "::error::Catppuccin $RELEASE sets status-style to $actual, not the Edgeweave $expected"
             exit 1
           fi
+      # On a prod server, the file sets options of the plugin's session module,
+      # which it reads only under these names: its icon and the session name
+      # must come out in the file's prod colours.
+      - name: The release gives the session module the prod colours
+        run: |
+          prod() { sed -n "/grep -qsx prod/,/^}/s/^  set -g @catppuccin_$1 \"\(.*\)\"$/\1/p" "$THEME"; }
+          mkdir -p "$RUNNER_TEMP/home/.config"
+          echo prod > "$RUNNER_TEMP/home/.config/deploy-env"
+          HOME="$RUNNER_TEMP/home" tmux -L prod -f /dev/null new-session -d \; source-file "$THEME" \; run-shell "$PLUGIN/catppuccin.tmux"
+          module=$(tmux -L prod show-options -gv @catppuccin_status_session)
+          tmux -L prod kill-server
+          for option in session_color status_session_text_bg; do
+            case $module in
+              *"bg=$(prod "$option")"*) ;;
+              *)
+                echo "::error::Catppuccin $RELEASE leaves @catppuccin_$option out of the session module: $module"
+                exit 1
+                ;;
+            esac
+          done
 
   zizmor:
     runs-on: ubuntu-latest
