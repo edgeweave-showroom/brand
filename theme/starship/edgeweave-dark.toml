@@ -12,6 +12,15 @@
 
 palette = "edgeweave-dark"
 
+# A prod or staging server, with DEPLOY_ENV set to prod or staging: outside
+# tmux a badge opens the prompt, inside tmux the status bar carries the signal,
+# and either way the hostname takes the colour. Without it, the modules come in
+# Starship's own order.
+format = """\
+${custom.deploy_badge_prod}${custom.deploy_badge_staging}\
+$username$hostname${custom.deploy_host_prod}${custom.deploy_host_staging}\
+$all"""
+
 [character]
 success_symbol = '[❯](bold cerulean)'
 error_symbol = '[❯](bold vermilion)'
@@ -25,6 +34,8 @@ style_root = 'bold red'
 format = '[$ssh_symbol$hostname]($style)[ in](slate) '
 ssh_symbol = ' '
 style = 'bold petrol'
+# On a prod or staging server, custom.deploy_host_* shows it instead.
+detect_env_vars = ['!DEPLOY_ENV']
 
 [directory]
 style = 'bold cerulean'
@@ -33,6 +44,35 @@ read_only = ' 󰌾'
 [cmd_duration]
 format = '[took](slate) [$duration]($style) '
 style = 'bold slate'
+
+# The badge and hostname of a prod or staging server. Each runs a test in sh,
+# a few milliseconds a prompt: Starship can show a module when a variable is
+# set, not when TMUX is unset.
+[custom.deploy_badge_prod]
+when = '[ "$DEPLOY_ENV" = prod ] && [ -z "$TMUX" ]'
+shell = ['sh']
+format = '[ PROD ]($style) '
+style = 'bold fg:crust bg:vermilion'
+
+[custom.deploy_badge_staging]
+when = '[ "$DEPLOY_ENV" = staging ] && [ -z "$TMUX" ]'
+shell = ['sh']
+format = '[ STAGING ]($style) '
+style = 'bold fg:crust bg:amber'
+
+[custom.deploy_host_prod]
+when = '[ "$DEPLOY_ENV" = prod ]'
+command = 'h=$(uname -n); printf %s "${SSH_CONNECTION:+ }${h%%.*}"'
+shell = ['sh']
+format = '[$output]($style)[ in](slate) '
+style = 'bold vermilion'
+
+[custom.deploy_host_staging]
+when = '[ "$DEPLOY_ENV" = staging ]'
+command = 'h=$(uname -n); printf %s "${SSH_CONNECTION:+ }${h%%.*}"'
+shell = ['sh']
+format = '[$output]($style)[ in](slate) '
+style = 'bold amber'
 
 # Every other module whose format has a linking word, as Starship 1.26 writes
 # it, the word in slate; and the symbols of Starship's Nerd Font Symbols

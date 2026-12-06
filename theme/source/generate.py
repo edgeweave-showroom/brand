@@ -97,6 +97,8 @@ TMUX = styles(SPEC["tmux"]["styles"])
 TMUX_COLOURS: dict[str, str] = SPEC["tmux"]["colours"]
 CATPPUCCIN: dict[str, str] = SPEC["tmux"]["catppuccin"]
 CATPPUCCIN_RELEASE: str = SPEC["tmux"]["catppuccin-release"]
+DEPLOY_INK: str = SPEC["tmux"]["deploy"]["ink"]
+DEPLOY: dict[str, dict[str, str]] = SPEC["tmux"]["deploy"]["servers"]
 
 
 def rgb(hex_colour: str) -> tuple[int, int, int]:
@@ -367,15 +369,48 @@ def tmux() -> str:
     return heading + "\n" + "\n".join(lines) + "\n"
 
 
+def on_prefix(down: str, up: str) -> str:
+    """Write a tmux conditional: one value while the prefix is down, another else."""
+    return f"#{{?client_prefix,{down},{up}}}"
+
+
+def tmux_deploy(name: str, server: dict[str, str]) -> list[str]:
+    """Write the block giving Catppuccin's session module a server's colour and tag.
+
+    tmux reads ~/.config/deploy-env itself, not an environment variable: a tmux
+    started by ssh's RemoteCommand never reads the shell's startup files.
+    """
+    ink = colour(DEPLOY_INK)
+    hue, tint = colour(server["colour"]), colour(server["tint"])
+    tag = f"#[fg={on_prefix(hue, ink)},bg={on_prefix(ink, hue)}] {server['tag']}"
+    options = {
+        "@catppuccin_session_color": on_prefix(ink, hue),
+        "@catppuccin_status_session_icon_fg": on_prefix(hue, ink),
+        "@catppuccin_status_session_text_fg": hue,
+        "@catppuccin_status_session_text_bg": on_prefix(ink, tint),
+        "@catppuccin_session_text": f"#[bold] #S {tag}",
+    }
+    return [
+        f"if-shell 'grep -qsx {name} ~/.config/deploy-env' {{",
+        *(f'  set -g {key} "{value}"' for key, value in options.items()),
+        "}",
+    ]
+
+
 def tmux_catppuccin() -> str:
     """Write Catppuccin's colours for its tmux plugin, to source before it loads."""
     lines = [f'set -g @thm_{name} "{colour(c)}"' for name, c in CATPPUCCIN.items()]
+    for name, server in DEPLOY.items():
+        lines += ["", *tmux_deploy(name, server)]
+    servers = " or ".join(DEPLOY)
     usage = [
         "Catppuccin's status line in the Edgeweave colours, in place of",
         f"edgeweave-dark.conf, for Catppuccin's tmux plugin {CATPPUCCIN_RELEASE}.",
         "Source it from tmux.conf before the plugin loads, which keeps colours",
         "set before it:",
         "  source-file ~/.config/tmux/edgeweave-dark-catppuccin.conf",
+        f"A server whose ~/.config/deploy-env holds {servers} says so in the",
+        "session module, which takes its colour and tag.",
     ]
     title = "Edgeweave Dark for Catppuccin's tmux plugin"
     heading = commented(header(title, usage), "#")

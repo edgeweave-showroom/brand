@@ -91,6 +91,16 @@ release it is written for: pin the plugin to that one. CI checks the file
 against that release; Renovate proposes each new one, to merge once CI
 passes on it. Without the plugin, the file does nothing.
 
+On a server that holds `prod` or `staging` in `~/.config/deploy-env`, the
+file also gives Catppuccin's session module, `#{E:@catppuccin_status_session}`
+in the status line, the server's colour: vermilion for prod, amber for
+staging. The icon is on the solid colour, the session name in it on a tint
+of it, then a `PROD` or `STAGING` tag; while the prefix is down, the whole
+module turns to the colour on black. tmux reads the file when it loads its
+configuration, so a tmux started by ssh's `RemoteCommand` follows it too;
+reload after a change. Without the file, the module keeps Catppuccin's
+colours.
+
 **Starship.** To keep your own prompt, merge
 `starship/edgeweave-dark-palette-only.toml` into `~/.config/starship.toml`,
 its `palette` line before any table. Your styles can then name every colour
@@ -107,6 +117,18 @@ between modules, _on_, _via_, _took_, fade to slate. Every module takes its
 symbol from Starship's
 [Nerd Font Symbols](https://starship.rs/presets/nerd-font) preset, so the
 terminal needs a [Nerd Font](https://www.nerdfonts.com).
+
+With `DEPLOY_ENV` set to `prod` or `staging`, the prompt says it is on such a
+server: the hostname takes vermilion or amber, and outside tmux a `PROD` or
+`STAGING` badge opens the prompt; inside tmux, the status bar carries the
+signal. The shell sets the variable, for instance from `~/.config/deploy-env`,
+the file the tmux theme reads:
+
+```sh
+if [ -r ~/.config/deploy-env ]; then export DEPLOY_ENV=$(cat ~/.config/deploy-env); fi
+```
+
+Telling tmux apart takes a test in `sh` at every prompt, a few milliseconds.
 
 ## Palette
 
@@ -146,7 +168,8 @@ the wordmark's `#ffffff`.
 palette and, after it, how each application maps it. The ANSI colours and the
 terminal roles; code by role, then Vim's syntax groups and VS Code's scopes
 for each role; the interfaces of Vim, with vim-airline's status line, VS Code
-and tmux, and Catppuccin's colours for its tmux plugin. A colour there is a
+and tmux, and Catppuccin's colours for its tmux plugin, prod and staging
+servers' included. A colour there is a
 palette name, a bright ANSI colour by name, `bright-red`, or `#rrggbb`, at an
 opacity if one follows, `"green 20%"`: VS Code blends it, the others get it flattened over the
 background.
